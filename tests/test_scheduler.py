@@ -40,6 +40,8 @@ class TestGenerateMinuteOffsets(unittest.TestCase):
     def test_within_type_min_spacing_respected(self):
         offsets = scheduler.generate_minute_offsets(date(2026, 11, 2))
         for job, min_gap in scheduler.MIN_SPACING_MINUTES.items():
+            if job not in offsets:
+                continue  # job غیرفعال (مثل crypto_intel) امروز زمان‌بندی نشده
             times = sorted(offsets[job])
             for i in range(1, len(times)):
                 gap = times[i] - times[i - 1]
@@ -62,10 +64,50 @@ class TestGenerateMinuteOffsets(unittest.TestCase):
             if job != prev_job:
                 self.assertGreaterEqual(t - prev_t, scheduler.GLOBAL_MIN_GAP_MINUTES - 1)
 
-    def test_goodnight_is_after_everything_else(self):
+    def test_goodnight_not_scheduled(self):
+        # goodnight عمداً دیگر در JOB_COUNTS نیست؛ هرگز نباید در خروجی ظاهر شود.
         offsets = scheduler.generate_minute_offsets(date(2026, 11, 2))
-        others = [t for job, times in offsets.items() if job != scheduler.GOODNIGHT_JOB for t in times]
-        self.assertGreater(offsets[scheduler.GOODNIGHT_JOB][0], max(others))
+        self.assertNotIn(scheduler.GOODNIGHT_JOB, offsets)
+
+    def test_all_five_jobs_scheduled_exactly_once(self):
+        offsets = scheduler.generate_minute_offsets(date(2026, 11, 2))
+        self.assertEqual(set(offsets), set(scheduler.JOB_COUNTS))
+        for job, times in offsets.items():
+            self.assertEqual(len(times), 1, job)
+
+    def test_every_job_falls_inside_one_daily_window(self):
+        offsets = scheduler.generate_minute_offsets(date(2026, 11, 2))
+        for job, times in offsets.items():
+            t = times[0]
+            self.assertTrue(
+                any(start <= t <= end for start, end in scheduler.DAILY_SEND_WINDOWS_MINUTES),
+                "{} time {} not inside any daily window".format(job, t),
+            )
+
+    def test_quiet_hours_never_used(self):
+        # هیچ پستی نباید بین ۰۱:۰۰ تا ۱۱:۰۰ تهران (دقیقه ۶۰ تا ۶۶۰) بیفتد.
+        for offset_days in range(10):
+            d = date(2026, 11, 2) + timedelta(days=offset_days)
+            offsets = scheduler.generate_minute_offsets(d)
+            for job, times in offsets.items():
+                t = times[0] % (24 * 60)
+                self.assertFalse(60 <= t < 11 * 60, "{} on {} fell in quiet hours at {}".format(job, d, t))
+
+    def test_daily_layout_reshuffles_across_days(self):
+        # چیدمانِ «کدام job در کدام بازه» باید حداقل در یکی از چند روز متوالی
+        # با روز قبل فرق کند (تصادفیِ واقعی، نه یک الگوی ثابت تکرارشونده).
+        def layout_for(d):
+            offsets = scheduler.generate_minute_offsets(d)
+            return tuple(
+                next(
+                    i for i, (start, end) in enumerate(scheduler.DAILY_SEND_WINDOWS_MINUTES)
+                    if start <= offsets[job][0] <= end
+                )
+                for job in sorted(scheduler.JOB_COUNTS)
+            )
+
+        layouts = {layout_for(date(2026, 11, 2) + timedelta(days=i)) for i in range(14)}
+        self.assertGreater(len(layouts), 1)
 
 
 @unittest.skipIf(TEHRAN is None, "zoneinfo not available")
