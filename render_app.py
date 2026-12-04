@@ -101,8 +101,8 @@ HOT_VOUCHER_FETCH_ENABLED = os.environ.get("HOT_VOUCHER_FETCH_ENABLED", "false")
 # مقدار زنده در خروجی (ali1377.hot_buy/hot_sell) نوشته می‌شود — چون ربات
 # کاربر این دو کلید را می‌خواند و روی آن‌ها محاسبه می‌کند و نباید هرگز خالی
 # یا صفر ببیندشان. اگر لازم شد این اعداد عوض شوند، نیازی به تغییر کد نیست.
-HOT_VOUCHER_FIXED_BUY = float(os.environ.get("HOT_VOUCHER_FIXED_BUY", "0.107") or "0.107")
-HOT_VOUCHER_FIXED_SELL = float(os.environ.get("HOT_VOUCHER_FIXED_SELL", "0.0973") or "0.0973")
+HOT_VOUCHER_FIXED_BUY = float(os.environ.get("HOT_VOUCHER_FIXED_BUY", "0.109") or "0.109")
+HOT_VOUCHER_FIXED_SELL = float(os.environ.get("HOT_VOUCHER_FIXED_SELL", "0.0971") or "0.0971")
 
 # دریافت قیمت‌های دلاری جدا از چرخه ووچر و با فاصله قبلی حفظ می‌شود.
 CRYPTO_FETCH_MIN_SECONDS = 120 * 60
